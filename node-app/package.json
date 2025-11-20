@@ -1,0 +1,9 @@
+{
+  "name": "rabbitmq-node",
+  "version": "1.0.0",
+  "main": "send.js",
+  "type": "module",
+  "dependencies": {
+    "amqplib": "^0.10.3"
+  }
+}
