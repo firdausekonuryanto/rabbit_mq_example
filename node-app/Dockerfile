@@ -2,10 +2,10 @@ FROM node:18
 
 WORKDIR /usr/src/app
 
-COPY package.json package-lock.json* ./
+COPY package*.json ./
 
 RUN npm install
 
 COPY . .
 
-CMD ["node", "receive.js"]
+CMD ["node", "send.js"]

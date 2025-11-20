@@ -1,19 +1,56 @@
-services:
-  rabbitmq:
-    image: rabbitmq:3-management
-    ports:
-      - "5672:5672"
-      - "15672:15672"
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+version: "3.8" # Specify a modern Docker Compose version
 
-  node-app:
+services:
+  # === Base Node.js Service Definition (DRY Principle) ===
+  # This block defines the common configuration for all Node.js services (sender, workers)
+  node_app_base:
     build:
       context: ../node-app
-    container_name: node-app
     depends_on:
+      # Depend on RabbitMQ being 'healthy' instead of just 'up'
       rabbitmq:
         condition: service_healthy
+    networks:
+      - rmq_net
+    # Prevents this base service from being launched on its own
+    restart: "no"
+    command: ["tail", "-f", "/dev/null"] # Placeholder command
+
+  # === RabbitMQ Service ===
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq # Keep explicit name for ease of reference/management
+    ports:
+      - "5672:5672" # AMQP port
+      - "15672:15672" # Management UI port
+    networks:
+      - rmq_net
+    # Add a healthcheck to solve the race condition
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # === Sender Service ===
+  sender:
+    extends:
+      service: node_app_base # Inherit build context, network, and health dependency
+    command: ["node", "send.js"]
+    # We remove the depends_on block here because it is defined in node_app_base
+
+  # === Worker Services ===
+  worker_email:
+    extends:
+      service: node_app_base
+    command: ["node", "worker_email.js"]
+
+  worker_notif:
+    extends:
+      service: node_app_base
+    command: ["node", "worker_notif.js"]
+
+networks:
+  rmq_net:
+    driver: bridge
