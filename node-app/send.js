@@ -1,24 +1,17 @@
-import amqp from "amqplib";
+import { connectRabbitMQ } from "./connectRabbit.js";
 
-const queue = "hello";
+async function sendMessage() {
+  const connection = await connectRabbitMQ();
+  const channel = await connection.createChannel();
 
-const sendMessage = async () => {
-  try {
-    const connection = await amqp.connect("amqp://rabbitmq");
-    const channel = await connection.createChannel();
+  await channel.assertQueue("email_queue", { durable: true });
+  await channel.assertQueue("notif_queue", { durable: true });
 
-    await channel.assertQueue(queue, { durable: false });
+  channel.sendToQueue("email_queue", Buffer.from("Email: Selamat datang!"));
+  channel.sendToQueue("notif_queue", Buffer.from("Notifikasi: Ada event baru"));
 
-    const message = "Halo dari RabbitMQ (docker)!";
-    channel.sendToQueue(queue, Buffer.from(message));
-
-    console.log("📤 Terkirim:", message);
-
-    await channel.close();
-    await connection.close();
-  } catch (error) {
-    console.error("❌ Gagal mengirim:", error);
-  }
-};
+  console.log("📤 Pesan dikirim!");
+  setTimeout(() => connection.close(), 500);
+}
 
 sendMessage();
